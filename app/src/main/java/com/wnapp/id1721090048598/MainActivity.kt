@@ -1,6 +1,9 @@
 package com.wnapp.id1721090048598
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -61,6 +64,43 @@ fun WebViewScreen(url: String, modifier: Modifier = Modifier) {
                     override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                         super.doUpdateVisitedHistory(view, url, isReload)
                         canGoBack = view.canGoBack()
+                    }
+
+                    @Deprecated("Deprecated in Java")
+                    override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean {
+                        if (url.startsWith("http://") || url.startsWith("https://")) {
+                            return false // Let the WebView load normal websites
+                        }
+                        
+                        return try {
+                            val intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
+                            // If the app is not installed, the intent might have a fallback URL
+                            if (intent.resolveActivity(context.packageManager) != null) {
+                                context.startActivity(intent)
+                                true
+                            } else {
+                                // Try to get the fallback URL
+                                val fallbackUrl = intent.getStringExtra("browser_fallback_url")
+                                if (fallbackUrl != null) {
+                                    view.loadUrl(fallbackUrl)
+                                    true
+                                } else {
+                                    // Try to open it in the Play Store if all else fails
+                                    val marketIntent = Intent(Intent.ACTION_VIEW).apply {
+                                        data = Uri.parse("market://details?id=${intent.`package`}")
+                                    }
+                                    if (marketIntent.resolveActivity(context.packageManager) != null) {
+                                        context.startActivity(marketIntent)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                            }
+                        } catch (e: Exception) {
+                            e.printStackTrace()
+                            false
+                        }
                     }
                 }
                 webChromeClient = WebChromeClient()
